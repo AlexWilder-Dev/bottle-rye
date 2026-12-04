@@ -30,7 +30,7 @@ export const site = {
     "An independent natural wine bar in Brixton Village, London. Rotating chef residencies, carefully chosen wines, neighbourhood spirit.",
 
   /** The public URL, used for social previews, the sitemap and search data. */
-  url: (process.env.NEXT_PUBLIC_SITE_URL ?? "https://alexwilder-dev.github.io/bottle-rye").replace(
+  url: (process.env.NEXT_PUBLIC_SITE_URL || "https://alexwilder-dev.github.io/bottle-rye").replace(
     /\/$/,
     "",
   ),
