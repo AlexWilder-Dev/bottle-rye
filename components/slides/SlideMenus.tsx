@@ -1,238 +1,294 @@
 "use client";
 
-import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import DrinksOverlay from "@/components/DrinksOverlay";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
+import DrinksDialog from "@/components/DrinksDialog";
+import { Slide } from "@/components/deck/Deck";
+import {
+  DIETARY_LABELS,
+  biodynamicCount,
+  cocktails,
+  drinksNotes,
+  foodMenu,
+  residency,
+  wineCount,
+  winesByTheGlass,
+  type Dietary,
+} from "@/lib/content";
+import { happyHourLabel, isHappyHour, londonNow } from "@/lib/hours";
+import { delay } from "@/lib/reveal";
+import { asset, formatPrice, site } from "@/lib/site";
+import { useIndicator } from "@/lib/use-indicator";
+import { useNow } from "@/lib/use-now";
 
-type Tab = "food" | "drinks" | "happyHour";
-
-const TABS: { id: Tab; label: string }[] = [
+const TABS = [
   { id: "food", label: "Food" },
   { id: "drinks", label: "Drinks" },
-  { id: "happyHour", label: "Happy Hour" },
-];
+  { id: "happy-hour", label: "Happy hour" },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
 
-const FOOD_DATA = [
-  {
-    section: "Small Plates",
-    items: [
-      { name: "Charred leeks, smoked cream, hazelnut", price: "£9", dietary: ["v"] },
-      { name: "Confit duck, pickled damson, chicory", price: "£13" },
-      { name: "Foraged mushroom on toasted rye", price: "£10", dietary: ["vg"] },
-      { name: "Burrata, heritage tomato, basil oil", price: "£11", dietary: ["v"] },
-    ],
-  },
-  {
-    section: "Larger",
-    items: [
-      { name: "Charcoal lamb, white bean, salsa verde", price: "£22" },
-      { name: "Whole plaice, brown butter, capers", price: "£24" },
-      { name: "Celeriac steak, walnut cream", price: "£18", dietary: ["vg"] },
-    ],
-  },
-];
-
-// Drinks shown as a magazine preview — the real PDF has the full list
-const DRINKS_PREVIEW = [
-  {
-    section: "Natural Wine — Glass",
-    items: [
-      { name: "Domaine Mosse, Anjou Blanc", sub: "Loire · Chenin Blanc · 2022", price: "£11" },
-      { name: "Gut Oggau, Timotheus", sub: "Burgenland · Blaufränkisch · 2021", price: "£13" },
-      { name: "La Garagista, Ci Confonde", sub: "Vermont · Pet Nat · NV", price: "£12" },
-      { name: "Cantina Giardino, Paski", sub: "Campania · Fiano · 2020", price: "£11" },
-    ],
-  },
-  {
-    section: "Cocktails",
-    items: [
-      { name: "Brixton Sour", sub: "Rum · lime · velvet falernum", price: "£12" },
-      { name: "Bitter & Twisted", sub: "Campari · sweet vermouth · orange", price: "£10" },
-      { name: "Smoked Negroni", sub: "Mezcal · Cynar · sweet vermouth", price: "£13" },
-    ],
-  },
-];
-
-const HAPPY_HOUR = [
-  { name: "House wine & beer", sub: "Rotating natural selection", price: "£5" },
-  { name: "Cocktails", sub: "Full cocktail menu", price: "£8" },
-  { name: "Any two small plates", sub: "", price: "£14" },
-];
-
-function FoodItem({ name, price, dietary }: { name: string; price: string; dietary?: string[] }) {
+function DietaryMarks({ marks }: { marks?: Dietary[] }) {
+  if (!marks?.length) return null;
   return (
-    <div className="flex items-baseline gap-2 py-2.5 border-b border-charcoal/8">
-      <span className="font-display text-charcoal text-base leading-snug flex-1">{name}</span>
-      {dietary && (
-        <span className="font-body text-[10px] text-smoke/50 flex-shrink-0">({dietary.join(", ")})</span>
-      )}
-      <span className="leader-dots flex-shrink-0 w-8" aria-hidden="true" />
-      <span className="font-body text-charcoal text-sm font-medium flex-shrink-0">{price}</span>
-    </div>
+    <span className="ml-2 inline-flex translate-y-[-0.1em] gap-1 align-middle">
+      {marks.map((m) => (
+        <abbr
+          key={m}
+          title={DIETARY_LABELS[m]}
+          className="grid h-[18px] min-w-[18px] place-items-center rounded-full border border-current px-1 font-body text-[9px] font-medium uppercase not-italic leading-none tracking-wide text-taupe no-underline"
+        >
+          {m}
+        </abbr>
+      ))}
+    </span>
   );
 }
 
-function DrinkItem({ name, sub, price }: { name: string; sub: string; price: string }) {
+function MenuRow({
+  name,
+  detail,
+  price,
+  dietary,
+}: {
+  name: string;
+  detail?: string;
+  price: number;
+  dietary?: Dietary[];
+}) {
   return (
-    <div className="py-2.5 border-b border-charcoal/8">
-      <div className="flex items-baseline gap-2">
-        <span className="font-display text-charcoal text-base leading-snug flex-1">{name}</span>
-        <span className="leader-dots flex-shrink-0 w-6" aria-hidden="true" />
-        <span className="font-body text-charcoal text-sm font-medium flex-shrink-0">{price}</span>
+    <li className="border-b border-charcoal/10 py-3.5">
+      <div className="flex items-baseline gap-3">
+        <span className="font-display text-[1.2rem] leading-snug text-charcoal">
+          {name}
+          <DietaryMarks marks={dietary} />
+        </span>
+        <span className="leader" aria-hidden="true" />
+        <span className="text-sm font-medium tabular-nums text-charcoal">{formatPrice(price)}</span>
       </div>
-      {sub && <p className="font-body text-smoke text-[12px] mt-0.5">{sub}</p>}
+      {detail && <p className="mt-0.5 text-[13px] leading-snug text-taupe">{detail}</p>}
+    </li>
+  );
+}
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return <h3 className="eyebrow mb-1 text-taupe">{children}</h3>;
+}
+
+function FoodPanel() {
+  return (
+    <>
+      <p className="mb-8 text-center font-display text-lg italic text-taupe">
+        Cooked by {residency.chef} for {residency.name}
+      </p>
+      <div className="grid gap-x-14 gap-y-10 md:grid-cols-2">
+        {foodMenu.map(({ section, items }) => (
+          <section key={section}>
+            <SectionTitle>{section}</SectionTitle>
+            <ul>
+              {items.map((item) => (
+                <MenuRow key={item.name} {...item} detail={item.description} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <p className="mt-8 text-center text-[13px] text-taupe">
+        <span className="font-medium">v</span> vegetarian · <span className="font-medium">vg</span>{" "}
+        vegan · {site.allergyNote}
+      </p>
+    </>
+  );
+}
+
+function DrinksPanel({ onOpenList }: { onOpenList: () => void }) {
+  return (
+    <>
+      <div className="grid gap-x-14 gap-y-10 md:grid-cols-2">
+        <section>
+          <SectionTitle>Cocktails</SectionTitle>
+          <ul>
+            {cocktails.map((c) => (
+              <MenuRow key={c.name} {...c} />
+            ))}
+          </ul>
+          <p className="mt-3 text-[13px] text-taupe">{drinksNotes.cocktails}</p>
+        </section>
+        <section>
+          <SectionTitle>Wine by the glass</SectionTitle>
+          <ul>
+            {winesByTheGlass.map(({ section, wine }) => (
+              <MenuRow
+                key={wine.name}
+                name={wine.name}
+                detail={`${section} · ${wine.grapes} · ${wine.region}`}
+                price={wine.glass!}
+              />
+            ))}
+          </ul>
+        </section>
+      </div>
+
+      <div className="mt-10 flex flex-col items-start justify-between gap-5 border-t border-charcoal/15 pt-7 sm:flex-row sm:items-center">
+        <div>
+          <p className="font-display text-xl italic leading-snug text-charcoal">
+            The full list is a longer read.
+          </p>
+          <p className="mt-1 text-sm text-taupe">
+            {wineCount} wines, all organic and {biodynamicCount} biodynamic, plus beer, cider and
+            soft drinks.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <button type="button" onClick={onOpenList} className="btn btn-primary group">
+            Full drinks list <span className="arrow" aria-hidden="true">→</span>
+          </button>
+          <a
+            href={asset(drinksNotes.pdf)}
+            download
+            className="link-arrow text-burgundy hover:text-charcoal"
+          >
+            PDF
+          </a>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function HappyHourPanel() {
+  const now = useNow();
+  const onNow = now ? isHappyHour(londonNow(now)) : false;
+  return (
+    <div className="mx-auto max-w-xl">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <SectionTitle>{happyHourLabel.daysLong}</SectionTitle>
+          <p className="font-display text-3xl italic text-burgundy">{happyHourLabel.time}</p>
+        </div>
+        {onNow && (
+          <p className="eyebrow rounded-full bg-burgundy px-3 py-1.5 text-cream">On now</p>
+        )}
+      </div>
+      <ul>
+        {site.happyHour.offers.map((offer) => (
+          <MenuRow
+            key={offer.name}
+            name={offer.name}
+            detail={"detail" in offer ? offer.detail : undefined}
+            price={offer.price}
+          />
+        ))}
+      </ul>
+      <p className="mt-6 font-display text-lg italic text-taupe">
+        Walk-ins always welcome during happy hour.
+      </p>
     </div>
   );
 }
 
 export default function SlideMenus() {
-  const [activeTab, setActiveTab] = useState<Tab>("food");
-  const [drinksOpen, setDrinksOpen] = useState(false);
+  const [tab, setTab] = useState<TabId>("food");
+  const [listOpen, setListOpen] = useState(false);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const tablistRef = useRef<HTMLDivElement>(null);
+  const indicator = useIndicator(tablistRef, '[aria-selected="true"]', tab);
+  const uid = useId();
+
+  // Arrow keys move between tabs (WAI-ARIA tabs pattern, automatic activation).
+  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const last = TABS.length - 1;
+    const next =
+      e.key === "ArrowRight" ? (i === last ? 0 : i + 1)
+      : e.key === "ArrowLeft" ? (i === 0 ? last : i - 1)
+      : e.key === "Home" ? 0
+      : e.key === "End" ? last
+      : null;
+    if (next === null) return;
+    e.preventDefault();
+    setTab(TABS[next].id);
+    tabRefs.current[next]?.focus();
+  };
 
   return (
-    <div className="relative w-full h-full bg-bone flex flex-col overflow-hidden">
-      {/* Tab bar */}
-      <div className="flex-shrink-0 pt-20 md:pt-24 pb-6 px-6 md:px-8">
-      <div className="max-w-2xl mx-auto flex items-center justify-center gap-6 md:gap-10">
-        {TABS.map(({ id, label }) => (
-          <button
-            key={id}
-            onClick={() => setActiveTab(id)}
-            className={`relative font-body text-[10px] md:text-[11px] tracking-[0.15em] md:tracking-[0.2em] uppercase pb-2 transition-colors duration-300 ${
-              activeTab === id ? "text-charcoal" : "text-smoke hover:text-charcoal/70"
-            }`}
+    <Slide id="menus" className="bg-bone text-charcoal">
+      <div className="flex h-full flex-col">
+        <div className="shrink-0 px-6 pt-24 md:pt-28">
+          <h2 id="menus-title" className="sr-only">
+            Menus
+          </h2>
+          <div
+            ref={tablistRef}
+            role="tablist"
+            aria-label="Menus"
+            className="reveal relative mx-auto flex max-w-md justify-center gap-2 border-b border-charcoal/10 sm:gap-6"
+            style={delay(0)}
           >
-            {label}
-            {activeTab === id && (
-              <motion.div
-                layoutId="tab-indicator"
-                className="absolute bottom-0 left-0 right-0 h-px bg-burgundy"
-                transition={{ type: "spring", stiffness: 120, damping: 20 }}
-              />
-            )}
-          </button>
-        ))}
-      </div>
-      </div>
-
-      {/* Menu content */}
-      <div className="flex-1 overflow-y-auto px-6 md:px-8 pb-16">
-        <AnimatePresence mode="wait">
-          {activeTab === "food" && (
-            <motion.div
-              key="food"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -12 }}
-              transition={{ duration: 0.35, ease: [0.25, 0.1, 0.25, 1] }}
-              className="max-w-2xl mx-auto"
-            >
-              {/* Two-column on desktop */}
-              <div className="md:grid md:grid-cols-2 md:gap-x-12">
-                {FOOD_DATA.map(({ section, items }) => (
-                  <div key={section} className="mb-8">
-                    <h3 className="font-body text-[10px] tracking-[0.25em] uppercase text-smoke mb-3 mt-2">
-                      {section}
-                    </h3>
-                    {items.map((item) => (
-                      <FoodItem key={item.name} {...item} />
-                    ))}
-                  </div>
-                ))}
-              </div>
-              <p className="font-body text-[11px] text-smoke/60 text-center mt-2">
-                (v) vegetarian&nbsp;&nbsp;(vg) vegan&nbsp;&nbsp;Please inform us of any allergies.
-              </p>
-            </motion.div>
-          )}
-
-          {activeTab === "drinks" && (
-            <motion.div
-              key="drinks"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -12 }}
-              transition={{ duration: 0.35, ease: [0.25, 0.1, 0.25, 1] }}
-              className="max-w-2xl mx-auto"
-            >
-              {/* Two-column preview on desktop */}
-              <div className="md:grid md:grid-cols-2 md:gap-x-12">
-                {DRINKS_PREVIEW.map(({ section, items }) => (
-                  <div key={section} className="mb-8">
-                    <h3 className="font-body text-[10px] tracking-[0.25em] uppercase text-smoke mb-3 mt-2">
-                      {section}
-                    </h3>
-                    {items.map((item) => (
-                      <DrinkItem key={item.name} {...item} />
-                    ))}
-                  </div>
-                ))}
-              </div>
-
-              {/* Full list CTA */}
-              <div className="mt-2 pt-6 border-t border-charcoal/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div>
-                  <p className="font-display italic text-charcoal text-base leading-snug">
-                    The full drinks list is a larger affair.
-                  </p>
-                  <p className="font-body text-smoke text-sm mt-1">
-                    60+ natural wines, pet nats, biodynamic selections, spirits &amp; more.
-                  </p>
-                </div>
+            {TABS.map((t, i) => {
+              const active = tab === t.id;
+              return (
                 <button
-                  onClick={() => setDrinksOpen(true)}
-                  className="flex-shrink-0 font-body text-[11px] tracking-[0.2em] uppercase text-cream bg-burgundy px-6 py-3 hover:bg-charcoal group flex items-center gap-2"
-                  style={{ transition: "background-color 0.35s ease" }}
+                  key={t.id}
+                  ref={(el) => {
+                    tabRefs.current[i] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`${uid}-tab-${t.id}`}
+                  aria-selected={active}
+                  aria-controls={`${uid}-panel-${t.id}`}
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => setTab(t.id)}
+                  onKeyDown={(e) => onTabKey(e, i)}
+                  className={`eyebrow px-3 pb-3.5 pt-2 transition-colors duration-300 ${
+                    active ? "text-charcoal" : "text-taupe hover:text-charcoal"
+                  }`}
                 >
-                  View Full List
-                  <span className="transition-transform duration-300 group-hover:translate-x-1">→</span>
+                  {t.label}
                 </button>
-              </div>
-            </motion.div>
-          )}
+              );
+            })}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-px left-0 h-0.5 bg-burgundy transition-[translate,width] duration-500 ease-out-expo"
+              style={{ width: indicator?.width ?? 0, translate: `${indicator?.left ?? 0}px 0` }}
+            />
+          </div>
+        </div>
 
-          {activeTab === "happyHour" && (
-            <motion.div
-              key="happyHour"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -12 }}
-              transition={{ duration: 0.35, ease: [0.25, 0.1, 0.25, 1] }}
-              className="max-w-2xl mx-auto"
+        <div
+          data-scroll-area
+          className="reveal no-scrollbar flex-1 overflow-y-auto overscroll-y-contain px-6 md:px-10"
+          style={delay(150)}
+        >
+          {TABS.map((t) => (
+            <div
+              key={t.id}
+              role="tabpanel"
+              id={`${uid}-panel-${t.id}`}
+              aria-labelledby={`${uid}-tab-${t.id}`}
+              hidden={tab !== t.id}
+              tabIndex={0}
+              className="mx-auto max-w-5xl py-8 focus-visible:outline-offset-8 md:py-10"
             >
-              <div className="mb-3 mt-2">
-                <h3 className="font-body text-[10px] tracking-[0.25em] uppercase text-smoke mb-1">
-                  Every Tue – Sat
-                </h3>
-                <p className="font-display italic text-burgundy text-xl">5pm – 6:30pm</p>
-              </div>
-              {HAPPY_HOUR.map((item) => (
-                <DrinkItem key={item.name} {...item} />
-              ))}
-              <p className="font-display italic text-smoke/60 text-sm mt-6">
-                Walk-ins always welcome during happy hour.
-              </p>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              {t.id === "food" && <FoodPanel />}
+              {t.id === "drinks" && <DrinksPanel onOpenList={() => setListOpen(true)} />}
+              {t.id === "happy-hour" && <HappyHourPanel />}
+            </div>
+          ))}
+        </div>
+
+        <div className="flex shrink-0 flex-col items-center justify-between gap-1 border-t border-charcoal/10 px-6 py-3 text-center sm:flex-row sm:text-left md:px-10 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <p className="text-[12px] text-taupe">{site.serviceCharge}</p>
+          <p className="font-display text-lg italic text-charcoal/80">
+            Ready to taste?{" "}
+            <a href="#visit" className="not-italic text-burgundy underline-offset-4 hover:underline">
+              Book a table →
+            </a>
+          </p>
+        </div>
       </div>
 
-      <DrinksOverlay open={drinksOpen} onClose={() => setDrinksOpen(false)} />
-
-      {/* Footer CTA */}
-      <div className="flex-shrink-0 px-8 py-5 border-t border-charcoal/8 text-center">
-        <p className="font-display italic text-charcoal/60 text-base">
-          Ready to taste?&nbsp;&nbsp;
-          <a
-            href="https://sevenrooms.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-burgundy hover:text-charcoal transition-colors duration-300 not-italic"
-          >
-            Book a table →
-          </a>
-        </p>
-      </div>
-    </div>
+      <DrinksDialog open={listOpen} onClose={() => setListOpen(false)} />
+    </Slide>
   );
 }

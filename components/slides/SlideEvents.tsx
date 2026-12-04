@@ -1,141 +1,152 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { fadeUp, stagger } from "@/lib/animation";
+import Picture from "@/components/Picture";
+import { Slide } from "@/components/deck/Deck";
+import { upcomingEvents } from "@/lib/content";
+import { formatDate, happyHourLabel, isHappyHour, londonNow } from "@/lib/hours";
+import { delay } from "@/lib/reveal";
+import { formatPrice, mailto, site } from "@/lib/site";
+import { useNow } from "@/lib/use-now";
 
-const UPCOMING = [
-  {
-    title: "Supper Club: Late Summer",
-    date: "Sat 12 April",
-    desc: "A six-course menu from Sam Finnie. Seasonal, charcoal-led, foraged.",
-    spots: "A few spots left",
-  },
-  {
-    title: "Natural Wine Tasting",
-    date: "Wed 16 April",
-    desc: "An informal evening with three producers from the Loire Valley.",
-    spots: "Open",
-  },
-  {
-    title: "Sunday Sessions",
-    date: "Every Sunday",
-    desc: "Long lunches, good wine, nowhere to be. From 2pm.",
-    spots: "Walk-ins welcome",
-  },
-];
+const BUILD_DATE = process.env.NEXT_PUBLIC_BUILD_DATE!;
 
 export default function SlideEvents() {
+  const now = useNow();
+  const london = now ? londonNow(now) : null;
+  // Until the browser knows today's date, use the build date (no hydration flash).
+  const events = upcomingEvents(london?.isoDate ?? BUILD_DATE);
+  const hasDated = events.some((e) => e.date);
+  const happyNow = london ? isHappyHour(london) : false;
+
   return (
-    <div className="relative w-full h-full bg-charcoal flex flex-col overflow-hidden">
-      <div
-        className="absolute inset-0 opacity-[0.04]"
-        style={{
-          backgroundImage: "url('https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=1200&q=60&auto=format&fit=crop')",
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          mixBlendMode: "luminosity",
-        }}
-        aria-hidden="true"
-      />
+    <Slide id="events" className="grain bg-charcoal">
+      <div data-scroll-area className="no-scrollbar h-full overflow-y-auto overscroll-y-contain">
+        <div className="mx-auto grid min-h-full max-w-6xl content-center gap-14 px-6 pb-16 pt-28 md:grid-cols-[0.85fr_1.15fr] md:gap-14 md:px-12 lg:gap-24">
+          <h2 id="events-title" className="sr-only">
+            What&apos;s on
+          </h2>
 
-      <div className="relative z-10 flex flex-col h-full px-8 md:px-16 pt-20 md:pt-20 pb-8 overflow-y-auto">
-
-        {/* Happy Hour */}
-        <motion.div
-          className="mb-8 md:mb-14"
-          variants={stagger}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-10%" }}
-        >
-          <motion.p className="font-chalk text-ochre text-lg mb-3" variants={fadeUp}>
-            Every week
-          </motion.p>
-          <motion.h2
-            className="font-display text-cream leading-none mb-3"
-            style={{ fontSize: "clamp(2rem, 5vw, 4rem)" }}
-            variants={fadeUp}
-          >
-            Happy Hour
-          </motion.h2>
-          <motion.p
-            className="font-body text-[10px] tracking-[0.2em] uppercase text-smoke mb-4"
-            variants={fadeUp}
-          >
-            Tuesday – Saturday&nbsp;&nbsp;·&nbsp;&nbsp;5pm – 6:30pm
-          </motion.p>
-          <motion.div
-            className="flex gap-6 md:gap-8 font-display text-bone"
-            style={{ fontSize: "clamp(1rem, 2vw, 1.4rem)" }}
-            variants={fadeUp}
-          >
-            <span><strong className="text-ochre">£8</strong> cocktails</span>
-            <span><strong className="text-ochre">£5</strong> wine &amp; beer</span>
-          </motion.div>
-        </motion.div>
-
-        {/* Divider */}
-        <motion.div
-          className="w-full h-px bg-bone/10 mb-8 md:mb-10"
-          initial={{ scaleX: 0 }}
-          whileInView={{ scaleX: 1 }}
-          transition={{ duration: 0.8, ease: [0.25, 0.1, 0.25, 1] }}
-          viewport={{ once: true }}
-          style={{ transformOrigin: "left" }}
-        />
-
-        {/* Events — stack on mobile, grid on desktop */}
-        <motion.div
-          variants={stagger}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-10%" }}
-        >
-          <motion.p
-            className="font-body text-[10px] tracking-[0.2em] uppercase text-smoke mb-6"
-            variants={fadeUp}
-          >
-            Coming up
-          </motion.p>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
-            {UPCOMING.map((event) => (
-              <motion.div key={event.title} variants={fadeUp}>
-                <p className="font-body text-[10px] tracking-[0.15em] uppercase text-ochre mb-2">
-                  {event.date}
-                </p>
-                <h3 className="font-display text-cream text-lg md:text-xl leading-snug mb-2">
-                  {event.title}
-                </h3>
-                <p className="font-body text-smoke text-sm leading-relaxed mb-3">
-                  {event.desc}
-                </p>
-                <p className="font-body text-[11px] tracking-wide text-bone/40">
-                  {event.spots}
-                </p>
-              </motion.div>
-            ))}
-          </div>
-        </motion.div>
-
-        {/* Private hire */}
-        <motion.div
-          className="mt-auto pt-8 md:pt-10 border-t border-bone/10"
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          transition={{ duration: 0.8, delay: 0.3 }}
-          viewport={{ once: true }}
-        >
-          <p className="font-display italic text-smoke text-base md:text-lg">
-            Want the whole place?&nbsp;&nbsp;
-            <a
-              href="mailto:hello@bottleandrye.com"
-              className="text-bone hover:text-cream transition-colors duration-300 not-italic"
+          {/* Happy hour */}
+          <section aria-labelledby="happy-hour-title" className="relative">
+            <p className="reveal font-chalk text-xl text-ochre md:text-2xl" style={delay(0)}>
+              Every week
+            </p>
+            <h3
+              id="happy-hour-title"
+              className="reveal mt-2 font-display text-display-lg text-cream"
+              style={delay(100)}
             >
-              Ask about private hire →
-            </a>
-          </p>
-        </motion.div>
+              Happy Hour
+            </h3>
+            <p className="reveal mt-4 flex flex-wrap items-center gap-3 text-bone/80" style={delay(200)}>
+              <span className="eyebrow">
+                {happyHourLabel.days} · {happyHourLabel.time}
+              </span>
+              {happyNow && (
+                <span className="eyebrow rounded-full bg-ochre px-2.5 py-1 text-ink">On now</span>
+              )}
+            </p>
+
+            <ul className="reveal mt-8 space-y-3" style={delay(300)}>
+              {site.happyHour.offers.map((offer) => (
+                <li key={offer.name} className="flex items-baseline gap-4">
+                  <span className="w-14 shrink-0 font-display text-3xl text-ochre tabular-nums">
+                    {formatPrice(offer.price)}
+                  </span>
+                  <span className="font-display text-xl text-bone/90">{offer.name}</span>
+                </li>
+              ))}
+            </ul>
+
+            <figure
+              className="reveal print mt-12 hidden w-40 rotate-[-4deg] lg:block"
+              style={delay(450)}
+            >
+              <Picture name="martini" sizes="160px" />
+            </figure>
+          </section>
+
+          {/* Coming up */}
+          <section aria-labelledby="coming-up-title" className="flex flex-col">
+            <h3 id="coming-up-title" className="reveal eyebrow text-smoke" style={delay(150)}>
+              Coming up
+            </h3>
+
+            <ul className="mt-4">
+              {events.map((event, i) => (
+                <li
+                  key={event.title}
+                  className="reveal grid gap-x-8 gap-y-1 border-t border-bone/10 py-6 sm:grid-cols-[8.5rem_1fr]"
+                  style={delay(250 + i * 100)}
+                >
+                  <p className="eyebrow pt-1.5 text-ochre">
+                    {event.date ? (
+                      <time dateTime={event.date}>{formatDate(event.date)}</time>
+                    ) : (
+                      event.recurring
+                    )}
+                  </p>
+                  <div>
+                    <h4 className="font-display text-2xl leading-snug text-cream">
+                      {event.url ? (
+                        <a
+                          href={event.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline-offset-4 hover:underline"
+                        >
+                          {event.title}
+                        </a>
+                      ) : (
+                        event.title
+                      )}
+                    </h4>
+                    <p className="mt-1.5 text-[15px] leading-relaxed text-smoke">{event.description}</p>
+                    {event.status && (
+                      <p className="mt-2 text-[13px] tracking-wide text-bone/70">{event.status}</p>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            {!hasDated && (
+              <p
+                className="reveal border-t border-bone/10 pt-6 text-[15px] leading-relaxed text-smoke"
+                style={delay(400)}
+              >
+                New supper clubs and tastings go to the newsletter first.{" "}
+                <a href="#newsletter" className="text-bone underline underline-offset-4 hover:text-ochre">
+                  Join the list
+                </a>{" "}
+                or follow{" "}
+                <a
+                  href={site.instagram.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-bone underline underline-offset-4 hover:text-ochre"
+                >
+                  @{site.instagram.handle}
+                </a>
+                .
+              </p>
+            )}
+
+            <div
+              className="reveal mt-10 flex flex-col gap-4 border border-bone/15 p-6 sm:flex-row sm:items-center sm:justify-between md:mt-auto"
+              style={delay(500)}
+            >
+              <p className="font-display text-xl italic text-cream">Want the whole place?</p>
+              <a
+                href={mailto("Private hire enquiry", "Hello Bottle + Rye,\n\nI'd love to talk about hiring the bar.\n\nDate:\nNumber of guests:\nWhat we have in mind:\n\nThanks,\n")}
+                className="btn btn-light group shrink-0"
+              >
+                Ask about private hire <span className="arrow" aria-hidden="true">→</span>
+              </a>
+            </div>
+          </section>
+        </div>
       </div>
-    </div>
+    </Slide>
   );
 }

@@ -1,63 +1,71 @@
-"use client";
+import Picture from "@/components/Picture";
+import { Slide } from "@/components/deck/Deck";
+import { delay } from "@/lib/reveal";
 
-import { motion } from "framer-motion";
-import { fadeUp, stagger } from "@/lib/animation";
+const VALUES = ["Natural wine", "Charcoal & flame", "Parisian ease", "Brixton-rooted"];
 
 export default function SlideAbout() {
   return (
-    <div className="relative w-full h-full bg-charcoal flex items-center justify-center overflow-hidden">
-      {/* Faint paper texture */}
-      <div
-        className="absolute inset-0 opacity-[0.03]"
-        style={{
-          backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23noise)' opacity='1'/%3E%3C/svg%3E")`,
-          backgroundSize: "200px 200px",
-        }}
-        aria-hidden="true"
-      />
+    <Slide id="about" className="grain bg-charcoal">
+      <div data-scroll-area className="no-scrollbar h-full overflow-y-auto overscroll-y-contain">
+        <div className="mx-auto grid min-h-full max-w-6xl items-center gap-14 px-6 pb-16 pt-28 md:grid-cols-[1.1fr_0.9fr] md:gap-12 md:px-12 md:pb-20 lg:gap-20">
+          <div>
+            <h2
+              id="about-title"
+              className="reveal font-display text-display-lg italic text-cream"
+              style={delay(0)}
+            >
+              &ldquo;A neighbourhood place, for neighbours.&rdquo;
+            </h2>
 
-      <motion.div
-        className="relative z-10 max-w-2xl mx-auto px-8 md:px-12 text-center"
-        variants={stagger}
-        initial="hidden"
-        whileInView="visible"
-        viewport={{ once: true, margin: "-20%" }}
-      >
-        <motion.h2
-          className="font-display italic text-cream leading-tight mb-6 md:mb-8"
-          style={{ fontSize: "clamp(1.9rem, 5vw, 4.5rem)" }}
-          variants={fadeUp}
-        >
-          &ldquo;A neighbourhood place,
-          <br />
-          for neighbours.&rdquo;
-        </motion.h2>
+            <div className="reveal-rule my-8 h-px w-16 bg-ochre md:my-10" style={delay(150)} />
 
-        <motion.div className="w-16 h-px bg-ochre mx-auto mb-6 md:mb-8" variants={fadeUp} />
+            <p
+              className="reveal max-w-lg text-[15px] leading-[1.75] text-smoke md:text-base"
+              style={delay(250)}
+            >
+              Born from a love of natural wine and the conviction that good food should feel
+              effortless. We opened our doors in Brixton Village because here, more than anywhere,
+              the neighbourhood is the point.
+            </p>
 
-        <motion.p
-          className="font-body text-smoke text-sm md:text-base leading-relaxed mb-8 md:mb-10"
-          variants={fadeUp}
-        >
-          Born from a love of natural wine and the conviction that good food
-          should feel effortless. We opened our doors in Brixton Village because
-          here, more than anywhere, the neighbourhood is the point.
-        </motion.p>
+            <ul
+              className="reveal mt-10 flex flex-wrap gap-x-6 gap-y-3 text-bone/80"
+              style={delay(400)}
+              aria-label="What we're about"
+            >
+              {VALUES.map((value) => (
+                <li key={value} className="eyebrow flex items-center gap-2.5">
+                  <span className="size-1 rounded-full bg-ochre" aria-hidden="true" />
+                  {value}
+                </li>
+              ))}
+            </ul>
+          </div>
 
-        <motion.p
-          className="font-body text-[10px] md:text-[11px] tracking-[0.2em] uppercase text-bone/50"
-          variants={fadeUp}
-        >
-          Natural wine
-          <span className="text-ochre mx-2">·</span>
-          Charcoal &amp; flame
-          <span className="text-ochre mx-2">·</span>
-          <span className="hidden sm:inline">Parisian ease
-          <span className="text-ochre mx-2">·</span>
-          </span>
-          Brixton&#8209;rooted
-        </motion.p>
-      </motion.div>
-    </div>
+          {/* Two photos of the bar, mounted like prints */}
+          <div className="relative mx-auto aspect-square w-full max-w-[min(440px,88vw)]">
+            <figure
+              className="reveal print absolute left-[2%] top-0 z-10 w-[46%] -rotate-3"
+              style={delay(300)}
+            >
+              <Picture name="team" sizes="(min-width: 768px) 205px, 41vw" />
+              <figcaption className="pt-1.5 text-center font-chalk text-lg leading-tight text-charcoal">
+                Come and say hello
+              </figcaption>
+            </figure>
+            <figure
+              className="reveal print absolute bottom-[2%] right-0 w-[60%] rotate-2"
+              style={delay(500)}
+            >
+              <Picture name="shopfront" sizes="(min-width: 768px) 265px, 53vw" />
+              <figcaption className="pt-1.5 text-center font-chalk text-lg leading-tight text-charcoal">
+                Look for the sign on Market Row
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </Slide>
   );
 }

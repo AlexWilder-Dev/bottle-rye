@@ -1,327 +1,331 @@
 "use client";
 
-import { useState } from "react";
-import { motion } from "framer-motion";
-import { fadeUp, stagger } from "@/lib/animation";
+import { useId, useState, type FormEvent } from "react";
+import OpenStatus from "@/components/OpenStatus";
+import Picture from "@/components/Picture";
+import SiteFooter from "@/components/SiteFooter";
+import { Slide } from "@/components/deck/Deck";
+import {
+  DAY_NAMES,
+  bookingSlots,
+  formatDate,
+  formatTime,
+  groupedHours,
+  happyHourLabel,
+  londonNow,
+  toMinutes,
+  weekdayOf,
+} from "@/lib/hours";
+import { delay } from "@/lib/reveal";
+import { directionsUrl, mailto, site, type ClockTime } from "@/lib/site";
+import { useNow } from "@/lib/use-now";
 
-const HOURS = [
-  { days: "Tuesday – Thursday", time: "5pm – 11pm" },
-  { days: "Friday – Saturday", time: "4pm – Midnight" },
-  { days: "Sunday", time: "2pm – 10pm" },
-];
+const HOURS = groupedHours();
+const MAX_GUESTS = site.booking.maxPartySize;
+const GROUP = "group";
 
-const PARTY_SIZES = ["1 guest", "2 guests", "3 guests", "4 guests", "5 guests", "6 guests", "7+ guests"];
-
-const TIME_SLOTS = [
-  "5:00pm", "5:30pm", "6:00pm", "6:30pm",
-  "7:00pm", "7:30pm", "8:00pm", "8:30pm",
-  "9:00pm", "9:30pm", "10:00pm",
-];
-
-function todayString() {
-  return new Date().toISOString().split("T")[0];
+function ChevronDown() {
+  return (
+    <svg
+      className="pointer-events-none absolute bottom-4 right-0 text-taupe"
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      aria-hidden="true"
+    >
+      <path d="m2.5 4.5 3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.25" />
+    </svg>
+  );
 }
 
-function BookingWidget() {
-  const [date, setDate] = useState(todayString());
-  const [partySize, setPartySize] = useState("2 guests");
-  const [time, setTime] = useState("8:00pm");
-  const [submitted, setSubmitted] = useState(false);
+function BookingCard() {
+  const now = useNow();
+  const london = now ? londonNow(now) : null;
+  const today = london?.isoDate ?? "";
+  const uid = useId();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState<ClockTime | "">("");
+  const [guests, setGuests] = useState("2");
+  const [sent, setSent] = useState(false);
+
+  const chosenDate = date || today;
+  const day = chosenDate ? weekdayOf(chosenDate) : null;
+  let slots = day === null ? [] : bookingSlots(day);
+  if (chosenDate === today && london) {
+    // Allow booking up to half an hour ahead.
+    slots = slots.filter((s) => toMinutes(s) >= london.minutes + 30);
+  }
+  const chosenTime: ClockTime | "" = slots.includes(time as ClockTime)
+    ? (time as ClockTime)
+    : (slots.find((s) => s === "20:00") ?? slots[0] ?? "");
+  const isGroup = guests === GROUP;
+  const unavailable = !!chosenDate && slots.length === 0;
+  const closedReason =
+    day !== null && !site.openingHours[day]
+      ? `We're closed on ${DAY_NAMES[day]}s.`
+      : "No more tables today. Try another date.";
+
+  const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
-    setTimeout(() => setSubmitted(false), 3000);
+    if (isGroup) {
+      window.location.href = mailto(
+        "Group booking enquiry",
+        `Hello ${site.name},\n\nWe're a group of more than ${MAX_GUESTS} and would love to come in${
+          chosenDate ? ` on ${formatDate(chosenDate, { weekday: "long" })}` : ""
+        }.\n\nName:\nNumber of guests:\nPhone:\n\nThanks!\n`,
+      );
+      setSent(true);
+      return;
+    }
+    if (!chosenDate || !chosenTime) return;
+    const when = `${formatDate(chosenDate, { weekday: "long" })} at ${formatTime(chosenTime)}`;
+    const people = `${guests} ${guests === "1" ? "person" : "people"}`;
+    window.location.href = mailto(
+      `Table request: ${people}, ${when}`,
+      `Hello ${site.name},\n\nCould I book a table for ${people} on ${when}?\n\nName:\nPhone:\nAnything we should know (allergies, occasions):\n\nThanks!\n`,
+    );
+    setSent(true);
   };
 
+  /* With a booking provider configured, hand straight over to it. */
+  if (site.booking.url) {
+    return (
+      <div className="bg-cream p-8 text-charcoal shadow-[0_32px_80px_rgb(13_11_9/0.35)] md:p-10">
+        <p className="eyebrow text-taupe">Reserve a table</p>
+        <h3 className="mt-2 font-display text-display-md">Book your evening</h3>
+        <p className="mt-4 text-[15px] leading-relaxed text-taupe">
+          Choose a time on our booking page. Walk-ins are always welcome too.
+        </p>
+        <a
+          href={site.booking.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn btn-primary group mt-8 w-full"
+        >
+          Find a table <span className="arrow" aria-hidden="true">→</span>
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      </div>
+    );
+  }
+
   return (
-    <motion.div
-      className="relative bg-cream/95 backdrop-blur-sm p-8 md:p-10 shadow-2xl"
-      style={{ boxShadow: "0 32px 80px rgba(13,11,9,0.25)" }}
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      transition={{ duration: 1, ease: [0.25, 0.1, 0.25, 1], delay: 0.2 }}
-      viewport={{ once: true }}
-    >
-      <p className="font-body text-[10px] tracking-[0.25em] uppercase text-smoke mb-2">
-        Reserve a Table
-      </p>
-      <h3
-        className="font-display text-charcoal mb-6 md:mb-8 leading-none"
-        style={{ fontSize: "clamp(1.4rem, 2.5vw, 2.2rem)" }}
-      >
-        Book Your Evening
-      </h3>
+    <div className="bg-cream p-7 text-charcoal shadow-[0_32px_80px_rgb(13_11_9/0.35)] sm:p-8 md:p-10">
+      <p className="eyebrow text-taupe">Reserve a table</p>
+      <h3 className="mt-2 font-display text-display-md">Book your evening</h3>
 
-      <form onSubmit={handleSubmit} noValidate>
-        <div className="grid grid-cols-2 gap-4 md:gap-5 mb-4 md:mb-5">
-          <label className="block">
-            <span className="font-body text-[10px] tracking-[0.2em] uppercase text-smoke block mb-2">
+      <form onSubmit={onSubmit} className="mt-7 space-y-5">
+        <div className="grid grid-cols-2 gap-5">
+          <div>
+            <label htmlFor={`${uid}-date`} className="eyebrow block text-taupe">
               Date
-            </span>
+            </label>
             <input
+              id={`${uid}-date`}
               type="date"
-              value={date}
-              min={todayString()}
-              onChange={(e) => setDate(e.target.value)}
-              className="w-full bg-transparent border-b border-charcoal/20 py-2 font-body text-sm text-charcoal focus:outline-none focus:border-burgundy transition-colors duration-200 cursor-pointer appearance-none"
+              required
+              value={chosenDate}
+              min={today || undefined}
+              onChange={(e) => {
+                setDate(e.target.value);
+                setSent(false);
+              }}
+              className="field text-charcoal"
             />
-          </label>
-
-          <label className="block">
-            <span className="font-body text-[10px] tracking-[0.2em] uppercase text-smoke block mb-2">
+          </div>
+          <div className="relative">
+            <label htmlFor={`${uid}-guests`} className="eyebrow block text-taupe">
               Guests
-            </span>
-            <div className="relative">
-              <select
-                value={partySize}
-                onChange={(e) => setPartySize(e.target.value)}
-                className="w-full bg-transparent border-b border-charcoal/20 py-2 font-body text-sm text-charcoal focus:outline-none focus:border-burgundy transition-colors duration-200 cursor-pointer appearance-none pr-6"
-              >
-                {PARTY_SIZES.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-              <span className="absolute right-0 bottom-2.5 text-smoke pointer-events-none text-xs">↕</span>
-            </div>
-          </label>
+            </label>
+            <select
+              id={`${uid}-guests`}
+              value={guests}
+              onChange={(e) => {
+                setGuests(e.target.value);
+                setSent(false);
+              }}
+              className="field pr-6 text-charcoal"
+            >
+              {Array.from({ length: MAX_GUESTS }, (_, i) => String(i + 1)).map((n) => (
+                <option key={n} value={n}>
+                  {n} {n === "1" ? "guest" : "guests"}
+                </option>
+              ))}
+              <option value={GROUP}>More than {MAX_GUESTS}</option>
+            </select>
+            <ChevronDown />
+          </div>
         </div>
 
-        <label className="block mb-6 md:mb-8">
-          <span className="font-body text-[10px] tracking-[0.2em] uppercase text-smoke block mb-2">
-            Time
-          </span>
+        {!isGroup && (
           <div className="relative">
+            <label htmlFor={`${uid}-time`} className="eyebrow block text-taupe">
+              Time
+            </label>
             <select
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-              className="w-full bg-transparent border-b border-charcoal/20 py-2 font-body text-sm text-charcoal focus:outline-none focus:border-burgundy transition-colors duration-200 cursor-pointer appearance-none pr-6"
+              id={`${uid}-time`}
+              value={chosenTime}
+              onChange={(e) => {
+                setTime(e.target.value as ClockTime);
+                setSent(false);
+              }}
+              disabled={unavailable}
+              aria-describedby={unavailable ? `${uid}-closed` : undefined}
+              className="field pr-6 text-charcoal disabled:text-taupe"
             >
-              {TIME_SLOTS.map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
+              {unavailable ? (
+                <option value="">No times available</option>
+              ) : (
+                slots.map((s) => (
+                  <option key={s} value={s}>
+                    {formatTime(s)}
+                  </option>
+                ))
+              )}
             </select>
-            <span className="absolute right-0 bottom-2.5 text-smoke pointer-events-none text-xs">↕</span>
+            <ChevronDown />
+            {unavailable && (
+              <p id={`${uid}-closed`} className="mt-2 text-[13px] text-burgundy">
+                {closedReason}
+              </p>
+            )}
           </div>
-        </label>
+        )}
+
+        {isGroup && (
+          <p className="text-[14px] leading-relaxed text-taupe">
+            For groups of more than {MAX_GUESTS}, send us a note and we&apos;ll work something out.
+          </p>
+        )}
 
         <button
           type="submit"
-          className="w-full bg-burgundy text-cream font-body text-[11px] tracking-[0.2em] uppercase py-4 px-6 hover:bg-charcoal group flex items-center justify-center gap-3"
-          style={{ transition: "background-color 0.4s cubic-bezier(0.4, 0, 0.2, 1)" }}
+          disabled={!isGroup && (unavailable || !chosenTime)}
+          className="btn btn-primary group w-full disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {submitted ? (
-            <span className="font-display italic text-sm normal-case tracking-normal">
-              Coming soon — we&apos;ll have you booked shortly
-            </span>
-          ) : (
-            <>
-              Check Availability
-              <span className="transition-transform duration-300 group-hover:translate-x-1">→</span>
-            </>
-          )}
+          {isGroup ? "Email us about a group" : "Request this table"}
+          <span className="arrow" aria-hidden="true">
+            →
+          </span>
         </button>
       </form>
 
-      <div className="mt-5 flex items-center justify-between">
-        <p className="font-body text-[10px] text-smoke/50 tracking-wide">
-          Reservations powered by SevenRooms
-        </p>
-        <p className="font-body text-[10px] text-smoke/40">
-          No card required
-        </p>
-      </div>
-    </motion.div>
+      <p role="status" className="mt-4 min-h-[2.75rem] text-[13px] leading-relaxed text-taupe">
+        {sent ? (
+          <>
+            Your email app should open with the details. Send it and we&apos;ll confirm by reply.
+            Nothing opened? Email{" "}
+            <a href={`mailto:${site.email}`} className="text-burgundy underline underline-offset-2">
+              {site.email}
+            </a>
+            .
+          </>
+        ) : (
+          "We confirm every booking by email. Walk-ins always welcome."
+        )}
+      </p>
+    </div>
   );
 }
 
 export default function SlideVisit() {
+  const now = useNow();
+  const today = now ? londonNow(now).day : null;
+
   return (
-    <div className="relative w-full h-full bg-bone overflow-hidden">
-
-      {/* ── MOBILE LAYOUT ── */}
-      <div className="md:hidden flex flex-col h-full overflow-y-auto">
-        {/* Address + Hours */}
-        <div className="px-8 pt-24 pb-6">
-          <motion.div
-            variants={stagger}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true }}
-          >
-            <motion.p
-              className="font-body text-[11px] tracking-[0.2em] uppercase text-smoke mb-6"
-              variants={fadeUp}
-            >
+    <Slide id="visit" className="bg-bone text-charcoal">
+      <div
+        data-scroll-area
+        className="no-scrollbar h-full overflow-y-auto overscroll-y-contain md:overflow-hidden"
+      >
+        <div className="flex min-h-full flex-col md:h-full md:flex-row">
+          {/* Address and hours */}
+          <div className="px-6 pb-12 pt-28 md:flex md:w-[44%] md:shrink-0 md:flex-col md:justify-center md:px-12 md:pb-28 lg:px-16">
+            <h2 id="visit-title" className="reveal eyebrow text-taupe" style={delay(0)}>
               Find us
-            </motion.p>
-
-            <motion.address
-              className="font-display not-italic text-charcoal leading-relaxed mb-3"
-              style={{ fontSize: "clamp(1.2rem, 5vw, 1.6rem)" }}
-              variants={fadeUp}
+            </h2>
+            <address
+              className="reveal mt-5 font-display text-display-md not-italic text-charcoal"
+              style={delay(100)}
             >
-              404–406 Market Row
+              {site.address.street}
               <br />
-              Brixton Village
+              {site.address.area}
               <br />
-              London SW9 8LD
-            </motion.address>
+              {site.address.city} {site.address.postcode}
+            </address>
 
-            <motion.a
-              href="https://maps.google.com/?q=404+Market+Row+Brixton+Village+London"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-body text-[11px] tracking-[0.15em] uppercase text-burgundy flex items-center gap-2 mb-8 hover:gap-3 transition-all duration-300 group"
-              variants={fadeUp}
+            <div
+              className="reveal mt-4 flex flex-wrap items-center gap-x-6 gap-y-2"
+              style={delay(200)}
             >
-              Get Directions
-              <span className="transition-transform duration-300 group-hover:translate-x-1">→</span>
-            </motion.a>
+              <a
+                href={directionsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="link-arrow group text-burgundy hover:text-charcoal"
+              >
+                Get directions <span className="arrow" aria-hidden="true">→</span>
+                <span className="sr-only"> (opens Google Maps)</span>
+              </a>
+              <OpenStatus tone="light" />
+            </div>
 
-            <motion.div className="mb-4" variants={fadeUp}>
-              {HOURS.map(({ days, time }) => (
-                <div key={days} className="flex items-baseline gap-4 py-2 border-b border-charcoal/8">
-                  <span className="font-body text-smoke text-sm flex-1">{days}</span>
-                  <span className="font-body text-charcoal text-sm flex-shrink-0">{time}</span>
-                </div>
-              ))}
-            </motion.div>
+            <table className="reveal mt-8 w-full max-w-sm text-[15px]" style={delay(300)}>
+              <caption className="sr-only">Opening hours</caption>
+              <tbody>
+                {HOURS.map((g) => {
+                  const isToday = today !== null && g.days.includes(today);
+                  return (
+                    <tr
+                      key={g.label}
+                      className={`border-b border-charcoal/10 ${isToday ? "text-charcoal" : "text-taupe"}`}
+                    >
+                      <th scope="row" className="py-2.5 pr-4 text-left font-normal">
+                        {g.label}
+                        {isToday && (
+                          <span className="eyebrow ml-2 text-[10px] text-burgundy">Today</span>
+                        )}
+                      </th>
+                      <td className={`py-2.5 text-right ${isToday ? "font-medium" : ""}`}>
+                        {g.hours ?? "Closed"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
 
-            <motion.p
-              className="font-display italic text-smoke/60 text-sm mt-3 mb-8"
-              variants={fadeUp}
+            <p
+              className="reveal mt-5 font-display text-lg italic text-taupe"
+              style={delay(400)}
             >
-              Happy hour 5–6:30pm, Tue–Sat
-            </motion.p>
-          </motion.div>
-        </div>
+              Happy hour {happyHourLabel.time}, {happyHourLabel.days}
+            </p>
+          </div>
 
-        {/* Booking widget — mobile */}
-        <div className="px-6 pb-20">
-          <BookingWidget />
-        </div>
-      </div>
-
-      {/* ── DESKTOP LAYOUT ── */}
-      <div className="hidden md:flex h-full w-full">
-      {/* Left — address + hours */}
-      <div className="relative z-10 w-[45%] flex-shrink-0 flex flex-col justify-center px-14 py-24">
-        <motion.div
-          variants={stagger}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-15%" }}
-        >
-          <motion.p
-            className="font-body text-[11px] tracking-[0.2em] uppercase text-smoke mb-8"
-            variants={fadeUp}
-          >
-            Find us
-          </motion.p>
-
-          <motion.address
-            className="font-display not-italic text-charcoal leading-relaxed mb-3"
-            style={{ fontSize: "clamp(1.3rem, 2.2vw, 1.8rem)" }}
-            variants={fadeUp}
-          >
-            404–406 Market Row
-            <br />
-            Brixton Village
-            <br />
-            London SW9 8LD
-          </motion.address>
-
-          <motion.a
-            href="https://maps.google.com/?q=404+Market+Row+Brixton+Village+London"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-body text-[11px] tracking-[0.15em] uppercase text-burgundy flex items-center gap-2 mb-10 hover:gap-3 transition-all duration-300 group"
-            variants={fadeUp}
-          >
-            Get Directions
-            <span className="transition-transform duration-300 group-hover:translate-x-1">→</span>
-          </motion.a>
-
-          <motion.div className="mb-4" variants={fadeUp}>
-            {HOURS.map(({ days, time }) => (
-              <div key={days} className="flex items-baseline gap-4 py-2 border-b border-charcoal/8">
-                <span className="font-body text-smoke text-sm w-44 flex-shrink-0">{days}</span>
-                <span className="font-body text-charcoal text-sm">{time}</span>
-              </div>
-            ))}
-          </motion.div>
-
-          <motion.p
-            className="font-display italic text-smoke/60 text-base mt-3"
-            variants={fadeUp}
-          >
-            Happy hour 5–6:30pm, Tue–Sat
-          </motion.p>
-        </motion.div>
-      </div>
-
-      {/* Right — photo + booking widget */}
-      <div className="flex flex-1 relative overflow-hidden">
-        {/* Background photo */}
-        <motion.div
-          className="absolute inset-0"
-          initial={{ scale: 1.06 }}
-          whileInView={{ scale: 1 }}
-          transition={{ duration: 1.8, ease: [0.25, 0.1, 0.25, 1] }}
-          viewport={{ once: true }}
-        >
-          <div
-            className="w-full h-full bg-cover bg-center"
-            style={{ backgroundImage: "url('https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=900&q=85&auto=format&fit=crop')" }}
-            role="img"
-            aria-label="Bottle + Rye wine bar interior"
-          />
-          <div
-            className="absolute inset-0"
-            style={{ background: "rgba(13,11,9,0.35)" }}
-            aria-hidden="true"
-          />
-        </motion.div>
-
-        {/* Left edge fade */}
-        <div
-          className="absolute inset-y-0 left-0 w-20 z-10"
-          style={{ background: "linear-gradient(to right, #F5F0E8, transparent)" }}
-          aria-hidden="true"
-        />
-
-        {/* Booking widget */}
-        <div className="relative z-20 flex items-center justify-center w-full h-full px-12">
-          <div className="w-full max-w-sm">
-            <BookingWidget />
+          {/* Booking, over a photo */}
+          <div className="relative flex flex-1 items-center justify-center overflow-hidden px-5 py-14 md:px-10 md:pb-24">
+            <Picture
+              name="pour"
+              sizes="(min-width: 768px) 56vw, 100vw"
+              className="settle absolute inset-0"
+              imgClassName="h-full w-full object-cover"
+            />
+            <div aria-hidden="true" className="absolute inset-0 bg-ink/45" />
+            <div
+              aria-hidden="true"
+              className="absolute inset-y-0 left-0 hidden w-24 bg-linear-to-r from-bone to-transparent md:block"
+            />
+            <div className="reveal relative z-10 w-full max-w-sm" style={delay(250)}>
+              <BookingCard />
+            </div>
           </div>
         </div>
-      </div>
-      </div>{/* end desktop row */}
 
-      {/* Footer strip */}
-      <div className="absolute bottom-0 left-0 right-0 z-30 flex items-center justify-between px-6 md:px-14 py-4 bg-[#EAE4D8]">
-        <span className="font-body text-[10px] tracking-[0.15em] uppercase text-smoke">
-          © Bottle + Rye 2024&nbsp;&nbsp;·&nbsp;&nbsp;Brixton Village
-        </span>
-        <div className="flex items-center gap-4 md:gap-6">
-          <a
-            href="https://instagram.com/bottleandrye"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-body text-[10px] tracking-[0.15em] uppercase text-smoke hover:text-charcoal transition-colors duration-300"
-          >
-            Instagram
-          </a>
-          <a
-            href="mailto:hello@bottleandrye.com"
-            className="hidden sm:block font-body text-[10px] tracking-[0.15em] uppercase text-smoke hover:text-charcoal transition-colors duration-300"
-          >
-            hello@bottleandrye.com
-          </a>
-        </div>
+        <SiteFooter className="md:absolute md:inset-x-0 md:bottom-0 md:z-20" />
       </div>
-    </div>
+    </Slide>
   );
 }

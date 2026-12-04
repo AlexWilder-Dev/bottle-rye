@@ -1,96 +1,560 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
-:root {
-  --bone: #F5F0E8;
-  --charcoal: #1A1815;
-  --ink: #0D0B09;
-  --burgundy: #722F37;
-  --terracotta: #C4705A;
-  --ochre: #D4A857;
-  --slate: #2E2A28;
-  --smoke: #8A8580;
-  --cream: #FDFBF7;
+/* ───────────────────────────── Design tokens ───────────────────────────── */
+
+@theme {
+  --color-bone: #f5f0e8;
+  --color-cream: #fdfbf7;
+  --color-parchment: #eae4d8;
+  --color-charcoal: #1a1815;
+  --color-ink: #0d0b09;
+  --color-slate: #2e2a28;
+  --color-burgundy: #722f37;
+  --color-terracotta: #c4705a;
+  --color-ochre: #d4a857;
+  /* Muted text on dark backgrounds: 5.9:1 on charcoal (WCAG AA). */
+  --color-smoke: #9a948d;
+  /* Muted text on light backgrounds: 5.5:1 on bone (WCAG AA). */
+  --color-taupe: #66605a;
+  --color-sage: #8fae7e;
+
+  --ease-wine: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ease-pour: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Fluid display sizes */
+  --text-display-xl: clamp(2.6rem, 6.2vw, 5.75rem);
+  --text-display-xl--line-height: 0.98;
+  --text-display-lg: clamp(2.2rem, 4.4vw, 4.25rem);
+  --text-display-lg--line-height: 1.04;
+  --text-display-md: clamp(1.75rem, 2.8vw, 2.75rem);
+  --text-display-md--line-height: 1.1;
+  --text-display-sm: clamp(1.35rem, 1.9vw, 1.75rem);
+  --text-display-sm--line-height: 1.2;
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+@theme inline {
+  --font-display: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-body: var(--font-dm-sans), "DM Sans", system-ui, sans-serif;
+  --font-chalk: var(--font-caveat), "Caveat", cursive;
+  --font-sans: var(--font-dm-sans), "DM Sans", system-ui, sans-serif;
 }
 
-html,
-body {
-  overflow: hidden;
-  height: 100%;
-  width: 100%;
-  overscroll-behavior: none;
-}
+/* ──────────────────────────────── Base ──────────────────────────────── */
 
-body {
-  background: var(--charcoal);
-  color: var(--bone);
-  font-family: var(--font-dm-sans), system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-/* Respect reduced motion */
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+@layer base {
+  :root {
+    /* How long the hero waits for the intro animation. Skipped on repeat visits. */
+    --intro: 1300ms;
+    color-scheme: dark;
   }
-}
+  :root[data-intro-seen] {
+    --intro: 0ms;
+  }
+  /* Native controls (date picker, selects) follow the slide they sit on. */
+  [data-theme="light"] {
+    color-scheme: light;
+  }
+  /* Cormorant defaults to old-style figures, where "£14" reads as "£I4". */
+  .font-display {
+    font-feature-settings: "lnum" 1;
+  }
 
-/* Elegant selection */
-::selection {
-  background: var(--burgundy);
-  color: var(--cream);
-}
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
 
-/* Focus states */
-:focus-visible {
-  outline: 1px solid var(--ochre);
-  outline-offset: 3px;
-}
+  body {
+    background: var(--color-charcoal);
+    color: var(--color-bone);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "kern", "liga";
+  }
 
-@layer utilities {
-  .text-balance {
+  ::selection {
+    background: var(--color-burgundy);
+    color: var(--color-cream);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ochre);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  /* Tailwind v4 resets buttons to the default cursor. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  label[for],
+  select {
+    cursor: pointer;
+  }
+
+  h1,
+  h2,
+  h3 {
     text-wrap: balance;
   }
+  p {
+    text-wrap: pretty;
+  }
 
-  /* Leader dots for menu items */
-  .leader-dots {
-    flex: 1;
+  /* Full-screen native dialogs */
+  dialog {
+    max-width: none;
+    max-height: none;
+  }
+}
+
+/* ───────────────────────────── Components ───────────────────────────── */
+
+@layer components {
+  /* Small uppercase label */
+  .eyebrow {
+    font-family: var(--font-body);
+    font-size: 0.6875rem;
+    line-height: 1.4;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+  @media (min-width: 768px) {
+    .eyebrow {
+      font-size: 0.75rem;
+    }
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    min-height: 3rem;
+    padding: 0.875rem 1.75rem;
+    font-family: var(--font-body);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    border: 1px solid transparent;
+    transition:
+      color 0.35s var(--ease-wine),
+      background-color 0.35s var(--ease-wine),
+      border-color 0.35s var(--ease-wine);
+  }
+  .btn-primary {
+    background: var(--color-burgundy);
+    color: var(--color-cream);
+  }
+  .btn-primary:hover {
+    background: var(--color-charcoal);
+  }
+  .btn-light {
+    color: var(--color-cream);
+    border-color: color-mix(in oklab, var(--color-cream) 40%, transparent);
+  }
+  .btn-light:hover {
+    color: var(--color-ochre);
+    border-color: var(--color-ochre);
+  }
+  .btn-ochre {
+    background: var(--color-ochre);
+    color: var(--color-ink);
+  }
+  .btn-ochre:hover {
+    background: var(--color-cream);
+  }
+
+  /* Text link with a trailing arrow that nudges on hover */
+  .link-arrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    font-family: var(--font-body);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    transition: color 0.3s var(--ease-wine);
+  }
+  .arrow {
+    display: inline-block;
+    transition: translate 0.3s var(--ease-wine);
+  }
+  :is(.btn, .link-arrow, .group):hover .arrow {
+    translate: 0.25rem 0;
+  }
+
+  /* Faint paper grain */
+  .grain::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 200px 200px;
+  }
+
+  /* A photo mounted like a print */
+  .print {
+    background: var(--color-cream);
+    padding: 0.5rem 0.5rem 0.5rem;
+    box-shadow:
+      0 1px 2px rgb(13 11 9 / 0.25),
+      0 24px 48px -12px rgb(13 11 9 / 0.55);
+  }
+  .print img {
+    display: block;
+    width: 100%;
+    height: auto;
+    filter: saturate(0.92) contrast(1.02);
+  }
+
+  /* Dotted leader between a menu item and its price */
+  .leader {
+    flex: 1 1 1rem;
+    min-width: 1rem;
+    align-self: baseline;
     border-bottom: 1px dotted currentColor;
-    margin: 0 0.5rem;
-    margin-bottom: 0.3rem;
-    opacity: 0.3;
+    opacity: 0.35;
+    translate: 0 -0.25em;
   }
 
-  /* Vignette overlay */
-  .vignette {
-    background: radial-gradient(
-      ellipse at center,
-      transparent 40%,
-      rgba(13, 11, 9, 0.5) 100%
-    );
+  /* Form fields with an underline only */
+  .field {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0;
+    background: transparent;
+    border-bottom: 1px solid color-mix(in oklab, currentColor 25%, transparent);
+    font-size: 1rem; /* ≥16px stops iOS zooming into the field */
+    transition: border-color 0.2s var(--ease-wine);
+    appearance: none;
+    border-radius: 0;
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--color-burgundy);
+  }
+  .field:focus-visible {
+    outline: 2px solid var(--color-ochre);
+    outline-offset: 2px;
   }
 
-  /* Slide indicator dot */
-  .slide-dot {
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: currentColor;
-    opacity: 0.3;
-    transition: opacity 0.3s ease, transform 0.3s ease;
+  /* Hide scrollbars on the slide track and inner panes, keep them scrollable */
+  .no-scrollbar {
+    scrollbar-width: none;
   }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
 
-  .slide-dot.active {
+/* ─────────────────────────── The slide deck ─────────────────────────── */
+
+.deck {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: none;
+  /* Smooth scrolling is turned on once the page has settled, so a deep link
+     like /#menus lands instantly instead of sliding across the whole site. */
+  scroll-behavior: auto;
+}
+:root[data-deck-ready] .deck {
+  scroll-behavior: smooth;
+}
+.deck > section {
+  position: relative;
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.deck > section:focus {
+  outline: none;
+}
+.deck [data-scroll-area]:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Without JavaScript the site is a plain vertical page. */
+:root:not(.js) {
+  &,
+  & body {
+    overflow: auto;
+    height: auto;
+  }
+  & .deck {
+    position: static;
+    flex-direction: column;
+    overflow: visible;
+  }
+  & .deck > section {
+    height: auto;
+    min-height: 100svh;
+  }
+}
+
+/* ───────────────────────── Reveal on arrival ─────────────────────────
+   Elements with .reveal fade up when their slide is first shown. Driven by
+   CSS (not JavaScript) so content is never left invisible if a script fails.
+   Set --d on an element to stagger it, in milliseconds.                    */
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    translate: 0 1.5rem;
+  }
+  to {
     opacity: 1;
-    transform: scale(1.5);
+    translate: 0 0;
+  }
+}
+@keyframes reveal-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rule-draw {
+  from {
+    scale: 0 1;
+  }
+  to {
+    scale: 1 1;
+  }
+}
+@keyframes settle {
+  from {
+    scale: 1.06;
+  }
+  to {
+    scale: 1;
+  }
+}
+
+.js :is(.reveal, .reveal-fade, .reveal-rule) {
+  opacity: 0;
+}
+.js :is([data-seen], :target) :is(.reveal, .reveal-fade, .reveal-rule) {
+  animation: reveal 0.9s var(--ease-wine) both;
+  animation-delay: calc(var(--d, 0) * 1ms);
+}
+.js :is([data-seen], :target) .reveal-fade {
+  animation-name: reveal-fade;
+}
+.js :is([data-seen], :target) .reveal-rule {
+  opacity: 1;
+  transform-origin: left;
+  animation-name: rule-draw;
+}
+.js :is([data-seen], :target) .settle {
+  animation: settle 2.2s var(--ease-wine) both;
+}
+/* The first slide waits for the intro */
+.js [data-slide="home"] :is(.reveal, .reveal-fade, .reveal-rule) {
+  animation-delay: calc(var(--intro) + var(--d, 0) * 1ms);
+}
+
+/* ───────────────────────────── Preloader ───────────────────────────── */
+
+.preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-charcoal);
+  pointer-events: none;
+  animation: preloader-out 0.6s var(--ease-wine) 1.25s both;
+}
+:root:not(.js) .preloader,
+:root[data-intro-seen] .preloader {
+  display: none;
+}
+.preloader__logo {
+  clip-path: inset(-10% 100% -10% 0);
+  animation: preloader-draw 0.95s var(--ease-out-expo) 0.1s forwards;
+}
+.preloader__rule {
+  scale: 0 1;
+  animation: rule-draw 0.7s var(--ease-wine) 0.55s forwards;
+}
+.preloader__tagline {
+  opacity: 0;
+  animation: reveal-fade 0.5s var(--ease-wine) 0.75s forwards;
+}
+@keyframes preloader-draw {
+  to {
+    clip-path: inset(-10% 0 -10% 0);
+  }
+}
+@keyframes preloader-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* ─────────────────────────── Native dialogs ─────────────────────────── */
+
+.sheet {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  translate: 0 1.5%;
+  transition:
+    opacity 0.45s var(--ease-wine),
+    translate 0.45s var(--ease-wine),
+    overlay 0.45s allow-discrete,
+    display 0.45s allow-discrete;
+}
+.sheet[open] {
+  opacity: 1;
+  translate: 0 0;
+}
+@starting-style {
+  .sheet[open] {
+    opacity: 0;
+    translate: 0 1.5%;
+  }
+}
+.sheet::backdrop {
+  background: transparent;
+}
+.sheet[open] .stagger {
+  animation: reveal 0.6s var(--ease-wine) both;
+  animation-delay: calc(var(--d, 0) * 1ms);
+}
+
+/* Tab panels fade in when shown (display: none → block restarts the animation) */
+[role="tabpanel"]:not([hidden]) {
+  animation: reveal-fade 0.35s var(--ease-wine);
+}
+
+/* ─────────────────────────── Custom cursor ─────────────────────────── */
+
+.cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 500;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 9999px;
+  background: var(--color-bone);
+  mix-blend-mode: difference;
+  pointer-events: none;
+  opacity: 0;
+  will-change: translate;
+  transition:
+    width 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+    height 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+    margin 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 0.2s ease;
+}
+.cursor[data-visible] {
+  opacity: 1;
+}
+.cursor[data-hover] {
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+}
+.cursor[data-field] {
+  opacity: 0;
+}
+
+:root[data-cursor] :is(body, a, button, label, select, summary, [role="button"]) {
+  cursor: none;
+}
+/* Keep the native cursor where it helps, and inside dialogs (top layer) */
+:root[data-cursor] :is(input, textarea),
+:root[data-cursor]:has(dialog[open]) * {
+  cursor: auto;
+}
+:root[data-cursor]:has(dialog[open]) :is(a, button, label, select) {
+  cursor: pointer;
+}
+:root:has(dialog[open]) .cursor {
+  display: none;
+}
+
+/* ─────────────────────────── Reduced motion ─────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --intro: 0ms;
+  }
+  .preloader {
+    display: none;
+  }
+  :root[data-deck-ready] .deck {
+    scroll-behavior: auto;
+  }
+  .js :is(.reveal, .reveal-fade, .reveal-rule, .settle),
+  .js :is([data-seen], :target) :is(.reveal, .reveal-fade, .reveal-rule, .settle) {
+    opacity: 1;
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* ─────────────────────────────── Print ─────────────────────────────── */
+
+@media print {
+  html,
+  body {
+    overflow: visible;
+    height: auto;
+  }
+  .deck {
+    position: static;
+    display: block;
+    overflow: visible;
+  }
+  .deck > section {
+    height: auto;
+    break-after: page;
+  }
+  .preloader,
+  .cursor,
+  nav {
+    display: none !important;
+  }
+  .js :is(.reveal, .reveal-fade, .reveal-rule) {
+    opacity: 1;
+    animation: none;
   }
 }
