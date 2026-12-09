@@ -33,7 +33,7 @@ jobs:
 
       # Gives the site's base path (/bottle-rye, or nothing on a custom domain) and URL.
       - id: pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - run: npm run build
         env:
